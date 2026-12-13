@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stencil timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9ecef;--panel:#fff;--ink:#14213d;--mute:#5b667a;--line:#cfd5de;--ok:#1b7f4b;--warn:#c77700;--bad:#c62828;--clean:#1d5fa8;--okbg:#e3f4ea;--warnbg:#fff1d6;--badbg:#fde7e7;--cleanbg:#e2edf9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1520;--panel:#192233;--ink:#e8edf6;--mute:#93a0b8;--line:#2d3a52;--ok:#4fcf8a;--warn:#ffb340;--bad:#ff6b6b;--clean:#6db3ff;--okbg:#14301f;--warnbg:#3a2a0a;--badbg:#3d1618;--cleanbg:#12294a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1520;--panel:#192233;--ink:#e8edf6;--mute:#93a0b8;--line:#2d3a52;--ok:#4fcf8a;--warn:#ffb340;--bad:#ff6b6b;--clean:#6db3ff;--okbg:#14301f;--warnbg:#3a2a0a;--badbg:#3d1618;--cleanbg:#12294a}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.4 Barlow,system-ui,sans-serif;padding:16px;max-width:1100px;margin:0 auto}
+h1{font:700 28px 'Barlow Semi Condensed',sans-serif;margin:0 0 12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;background:var(--panel);border:2px solid var(--ink);padding:12px;border-radius:6px}
+.bar input[type=text]{flex:1 1 220px;font:600 22px 'Barlow Semi Condensed',sans-serif;padding:10px;border:2px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+select,button,.bar input.line{font:600 16px Barlow,sans-serif;padding:10px 12px;border-radius:4px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.bar input.line{width:110px}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--clean);outline-offset:1px}
+#msg{min-height:30px;margin:8px 0;font-weight:600}#msg.ok{color:var(--ok)}#msg.bad{color:var(--bad)}
+.opts{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:14px;margin-bottom:12px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.card{background:var(--panel);border:2px solid var(--line);border-left-width:10px;border-radius:6px;padding:12px}
+.card.running{border-color:var(--ok)}.card.warn{border-color:var(--warn);background:var(--warnbg)}.card.expired{border-color:var(--bad);background:var(--badbg)}.card.cleaning{border-color:var(--clean);background:var(--cleanbg)}.card.ready{border-color:var(--line)}
+.top{display:flex;justify-content:space-between;font-weight:600}
+.id{font:700 24px 'Barlow Semi Condensed',sans-serif;word-break:break-all}
+.cd{font:700 46px/1.1 'Barlow Semi Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.st{font-weight:600}.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0}.meter i{display:block;height:100%;background:currentColor}
+.alt{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.alt input{flex:1 1 120px;padding:8px;border:2px solid var(--warn);border-radius:4px;background:var(--panel);color:var(--ink);font:600 16px Barlow}
+.alt select{padding:8px}.tag{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:4px;background:var(--okbg);color:var(--ok);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}td{padding:4px 6px;border-bottom:1px solid var(--line)}td:first-child{white-space:nowrap;color:var(--mute)}
+details{margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+#ov{position:fixed;inset:0;background:var(--bad);color:#fff;z-index:9;display:none;padding:calc(20px + env(safe-area-inset-top,0px)) 20px 20px;overflow:auto;animation:fl 1s steps(2) infinite}
+@keyframes fl{50%{background:#7f1111}}@media (prefers-reduced-motion:reduce){#ov{animation:none}}
+#ov h2{font:700 40px 'Barlow Semi Condensed',sans-serif;margin:0 0 8px}
+#ov .row{background:#fff;color:#111;border-radius:6px;padding:12px;margin:10px 0;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+#ov button{background:#111;color:#fff;border-color:#111;font-size:18px;cursor:pointer}
+</style></head><body>
+<h1>Stencil timer</h1>
+<div class="bar">
+<input type="text" id="scan" placeholder="Scan QR or type stencil ID, press Enter" autocomplete="off" autocapitalize="characters" aria-label="Stencil ID">
+<input class="line" id="line" value="Line 1" aria-label="Line">
+<select id="lim" aria-label="Cleaning limit"><option value="4">Clean every 4 h</option><option value="8">Clean every 8 h</option><option value="0.0166667">1 min validation</option></select>
+<button class="go" id="goBtn">Start</button>
+</div>
+<div id="msg" role="status"></div>
+<div class="opts"><label><input type="checkbox" id="test"> Test mode (1 hour = 1 minute)</label><button id="snd">Enable sound</button><button id="rst">Clear all data</button></div>
+<div class="grid" id="grid"></div>
+<details><summary>Event log</summary><table id="log"></table></details>
+<div id="ov" role="alertdialog" aria-live="assertive"><h2>Stencil time is over</h2><p>Remove the stencil from the line and send it to cleaning. The line stays locked until you confirm.</p><div id="ovl"></div></div>
+<script>
+const KEY='stencil_v1',H=3600000,M=60000;
+let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.st)S={st:{},log:[],scale:1};
+const $=i=>document.getElementById(i);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const log=m=>{S.log.unshift({t:Date.now(),m});S.log=S.log.slice(0,200)};
+const fmt=ms=>{ms=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60;return(h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(s).padStart(2,'0')};
+const tm=t=>new Date(t).toLocaleString([], {hour:'2-digit',minute:'2-digit',second:'2-digit',day:'2-digit',month:'short'});
+let ac=null;
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function beep(f,d,v){if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=v||.15;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function say(t,ok){const m=$('msg');m.textContent=t;m.className=ok?'ok':'bad';if(!ok){beep(300,.2);setTimeout(()=>beep(300,.2),300)}}
+function mk(id,limitH,line){const c=S.scale;return{id,limitH,line,status:'running',start:Date.now(),limitMs:limitH*H/c,warnMs:limitH<1?20000:30*M/c,cleanMs:limitH<1?30000:15*M/c,alt:null}}
+const lh=h=>h<1?'1 min':h+' h';
+function reserved(id){return Object.values(S.st).some(s=>s.alt===id&&(s.status==='running'))}
+function scan(raw,limitH,line){
+ const id=raw.trim().toUpperCase();if(!id)return;
+ const s=S.st[id];
+ if(s){
+  if(s.status==='expired')return say(id+' is overdue. Move it to cleaning first.',false);
+  if(s.status==='cleaning')return say(id+' is in cleaning. '+fmt(s.cleanEnd-Date.now())+' left. Cannot run.',false);
+  if(s.status==='running')return say(id+' is already running on '+s.line+'.',false);
+ }
+ if(reserved(id))return say(id+' is booked as an alternate. It starts automatically at changeover.',false);
+ S.st[id]=mk(id,limitH,line||'Line 1');log(id+' started on '+(line||'Line 1')+' ('+lh(limitH)+' limit)');save();say(id+' started. Clean in '+lh(limitH)+'.',true);render(true);
+}
+function setAlt(id,raw,lh){
+ const a=raw.trim().toUpperCase(),s=S.st[id];if(!a||!s||s.status!=='running')return;
+ if(a===id)return say('Alternate must be a different stencil.',false);
+ const t=S.st[a];
+ if(t&&t.status!=='ready')return say(a+' is '+t.status+'. Choose another stencil.',false);
+ if(reserved(a))return say(a+' is already booked as an alternate.',false);
+ s.alt=a;s.altLimit=lh;log(a+' booked as alternate for '+id);save();say('Alternate '+a+' booked for '+id+'.',true);render(true);
+}
+function tick(){
+ const n=Date.now();let ch=false;
+ for(const s of Object.values(S.st)){
+  if(s.status==='running'&&n>=s.start+s.limitMs){
+   s.status='expired';s.expAt=s.start+s.limitMs;ch=true;log(s.id+' time over. Must go to cleaning.');
+   if(s.alt){const a=s.alt;S.st[a]=mk(a,s.altLimit||s.limitH,s.line);log(a+' started on '+s.line+' as alternate');}
+  }
+  if(s.status==='cleaning'&&n>=s.cleanEnd){s.status='ready';ch=true;log(s.id+' cleaning done. Scan again to run.')}
+ }
+ if(ch)save();return ch;
+}
+function inWarn(s,n){return s.status==='running'&&n>=s.start+s.limitMs-s.warnMs}
+let sig='',warned={};
+function render(force){
+ const n=Date.now(),all=Object.values(S.st);
+ const ns=all.map(s=>s.id+s.status+(s.alt||'')+(inWarn(s,n)?'w':'')).sort().join('|');
+ if(force||ns!==sig){sig=ns;
+  const ord={expired:0,running:1,cleaning:2,ready:3};
+  all.sort((a,b)=>ord[a.status]-ord[b.status]);
+  $('grid').innerHTML=all.length?all.map(s=>{
+   const w=inWarn(s,n),cls=s.status==='running'&&w?'warn':s.status;
+   const lbl={running:w?'Changeover window':'Running',expired:'OVERDUE. Send to cleaning',cleaning:'Cleaning. Locked',ready:'Clean. Scan to run again'}[s.status];
+   let x='<div class="card '+cls+'"><div class="top"><span class="id">'+s.id+'</span><span>'+s.line+'</span></div>';
+   if(s.status==='ready')x+='<div class="st">'+lbl+'</div>';
+   else x+='<div class="cd" data-cd="'+s.id+'"></div><div class="meter"><i data-bar="'+s.id+'"></i></div><div class="st">'+lbl+'</div>';
+   if(s.alt)x+='<span class="tag">Alternate: '+s.alt+'</span>';
+   else if(s.status==='running'&&w)x+='<div class="alt"><input placeholder="Alternate stencil ID" data-ai="'+s.id+'" autocapitalize="characters"><select data-al="'+s.id+'"><option value="4"'+(s.limitH==4?' selected':'')+'>4 h</option><option value="8"'+(s.limitH==8?' selected':'')+'>8 h</option><option value="0.0166667"'+(s.limitH<1?' selected':'')+'>1 min</option></select><button data-ab="'+s.id+'">Book</button></div>';
+   return x+'</div>'}).join(''):'<p>No stencils yet. Scan a QR or type an ID to start a timer.</p>';
+  const ex=all.filter(s=>s.status==='expired');
+  $('ov').style.display=ex.length?'block':'none';
+  $('ovl').innerHTML=ex.map(s=>'<div class="row"><div><b style="font-size:26px">'+s.id+'</b> on '+s.line+'<br><span data-over="'+s.id+'"></span></div><button data-clean="'+s.id+'">Moved to cleaning</button></div>').join('');
+  $('log').innerHTML=S.log.slice(0,60).map(l=>'<tr><td>'+tm(l.t)+'</td><td>'+l.m.replace(/</g,'&lt;')+'</td></tr>').join('');
+ }
+ for(const s of all){
+  if(s.status==='running'){const r=s.start+s.limitMs-n;setT(s.id,fmt(r),(1-r/s.limitMs)*100);
+   if(inWarn(s,n)&&!warned[s.id]){warned[s.id]=1;audio();beep(660,.3);setTimeout(()=>beep(660,.3),400)}}
+  else if(s.status==='cleaning'){const r=s.cleanEnd-n;setT(s.id,fmt(r),(1-r/s.cleanMs)*100)}
+  else if(s.status==='expired'){setT(s.id,'+'+fmt(n-s.expAt),100);const o=document.querySelector('[data-over="'+s.id+'"]');if(o)o.textContent='Overdue by '+fmt(n-s.expAt)}
+ }
+}
+function setT(id,t,p){const a=document.querySelector('[data-cd="'+id+'"]'),b=document.querySelector('[data-bar="'+id+'"]');if(a)a.textContent=t;if(b)b.style.width=Math.min(100,Math.max(0,p))+'%'}
+document.addEventListener('click',e=>{
+ audio();const d=e.target.dataset||{};
+ if(d.clean){const s=S.st[d.clean];s.status='cleaning';s.cleanStart=Date.now();s.cleanEnd=Date.now()+s.cleanMs;s.alt=null;log(s.id+' moved to cleaning (overdue '+fmt(Date.now()-s.expAt)+')');save();render(true)}
+ if(d.ab){const i=document.querySelector('[data-ai="'+d.ab+'"]'),l=document.querySelector('[data-al="'+d.ab+'"]');setAlt(d.ab,i.value,+l.value)}
+});
+document.addEventListener('keydown',e=>{audio();if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.ai){setAlt(e.target.dataset.ai,e.target.value,+document.querySelector('[data-al="'+e.target.dataset.ai+'"]').value)}});
+function go(){const i=$('scan');scan(i.value,+$('lim').value,$('line').value);i.value='';i.focus()}
+$('scan').addEventListener('keydown',e=>{if(e.key==='Enter')go()});$('goBtn').onclick=go;
+$('snd').onclick=()=>{audio();beep(880,.2);$('snd').textContent='Sound on'};
+$('test').checked=S.scale>1;
+$('test').onchange=e=>{if(Object.keys(S.st).length&&!confirm('Changing test mode clears all stencils. Continue?')){e.target.checked=!e.target.checked;return}S={st:{},log:[],scale:e.target.checked?60:1};save();render(true)};
+$('rst').onclick=()=>{if(confirm('Delete all stencils and the log?')){S={st:{},log:[],scale:S.scale};save();render(true)}};
+let last=0;
+setInterval(()=>{tick();render();const n=Date.now();if(Object.values(S.st).some(s=>s.status==='expired')&&n-last>700){last=n;beep(1000,.35,.3)}},500);
+render(true);$('scan').focus();
+</script></body></html>
